@@ -1,0 +1,25 @@
+# /etc/systemd/system/ha-staging-auto.service
+# Deployt alle Projekte, in deren Staging-Ordner DEPLOY_READY liegt.
+[Unit]
+Description=ha-staging: freigegebene Stände (DEPLOY_READY) deployen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@SYNC_USER@
+Group=@SYNC_USER@
+ExecStart=/usr/local/bin/stage auto
+
+# Härtung. Bei 226/NAMESPACE im LXC: nesting=1 prüfen oder Protect*-Zeilen auskommentieren.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/ha-staging /srv/staging
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

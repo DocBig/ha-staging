@@ -1,0 +1,14 @@
+# Beispiel: Custom Card. Als <name>.toml nach /etc/ha-staging/projects.d/ kopieren.
+name = "energy-card"
+type = "card"
+target = "prod"
+# Standardwerte, nur bei Bedarf setzen:
+# source = "cards/energy-card"        # relativ zu staging_root
+# dest   = "www/dev/energy-card"      # unter www/, NICHT www/community (HACS)
+# entry  = "energy-card.js"           # Ressource: /local/dev/<name>/<entry>?v=<hash>
+# resource = "update"                           # "update" (anlegen/aktualisieren) oder "off"
+# allow_hacs_path = false
+# Quelle Git statt SMB-Share (stage pull):
+# repo   = "https://gitea.example.lan/ich/energy-card.git"
+# branch = "main"
+# path   = "dist"                               # Pflicht: Ordner oder einzelne Datei, "." = ganzes Repo

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Einstellungen · HA Staging{% endblock %}
+{% block content %}
+<section class="row">
+  <h1 class="title grow">Einstellungen</h1>
+  <button type="button" class="btn primary" data-action="check">Verbindung prüfen</button>
+</section>
+<p class="muted">Die Einstellungen werden in Dateien gepflegt und hier nur angezeigt. Änderungen wirken nach <code>systemctl restart ha-staging-web</code>.</p>
+
+<div class="cols">
+  <div class="col-main">
+    <section class="panel" aria-labelledby="tg">
+      <div class="panel-head"><h2 id="tg" class="h2 grow">Ziele</h2><span class="small muted mono">{{ cfg.path }}</span></div>
+      <div class="scroll">
+      <table class="t minw">
+        <thead><tr><th scope="col" class="w12">Name</th><th scope="col" class="w26">SSH</th><th scope="col" class="w20">Konfiguration</th><th scope="col" class="w26">HA-API</th><th scope="col" class="w16">Token</th></tr></thead>
+        <tbody>
+        {% for n, t in cfg.targets.items() %}
+          <tr>
+            <td>{{ n }}</td>
+            <td class="mono">{{ t.user }}@{{ t.host }}:{{ t.port }}{% if t.remote_sudo %} (sudo){% endif %}</td>
+            <td class="mono">{{ t.config_dir }}</td>
+            <td class="mono">{{ t.ha_url or '–' }}</td>
+            <td>{% if tokens[n] %}<span class="chip ok">hinterlegt</span>{% else %}<span class="chip warn">fehlt</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="pj" id="projekt-hinzufuegen">
+      <div class="panel-head"><h2 id="pj" class="h2 grow">Projekte</h2><span class="small muted mono">{{ cfg.general.projects_dir }}</span></div>
+      {% if projects %}
+      <div class="scroll">
+      <table class="t minw">
+        <thead><tr><th scope="col" class="w20">Name</th><th scope="col" class="w12">Typ</th><th scope="col" class="w30">Staging</th><th scope="col" class="w26">Ziel</th><th scope="col" class="w12">Datei</th></tr></thead>
+        <tbody>
+        {% for p in projects %}
+          <tr><td><a href="/p/{{ p.name }}">{{ p.name }}</a></td><td>{{ p.type }}</td>
+            <td class="mono">{{ p.source }}</td><td class="mono">{{ p.target }}:{{ p.dest }}</td>
+            <td class="mono">{{ p.file.name if p.file else '–' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}<div class="empty">Keine Projekte.</div>{% endif %}
+      <div class="diff">
+        <div class="title">Neues Projekt anlegen (im Container als root)</div>
+        <div class="h"># Integration</div>
+        <div>printf 'name = "meine_integration"\ntype = "integration"\n' &gt; {{ cfg.general.projects_dir }}/meine_integration.toml</div>
+        <div class="h"># Card</div>
+        <div>printf 'name = "meine-card"\ntype = "card"\n' &gt; {{ cfg.general.projects_dir }}/meine-card.toml</div>
+        <div class="h"># danach Ordner im Share anlegen und Oberfläche neu laden</div>
+        <div>systemctl restart ha-staging-web</div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="col-side">
+    <section class="panel pad" aria-labelledby="gn">
+      <h2 id="gn" class="h2">Allgemein</h2>
+      <dl class="kv">
+        <dt>Sync-Nutzer</dt><dd class="mono">{{ cfg.general.user }}</dd>
+        <dt>Staging</dt><dd class="mono">{{ cfg.general.staging_root }}</dd>
+        <dt>Zustand</dt><dd class="mono">{{ cfg.general.state_dir }}</dd>
+        <dt>Backups</dt><dd>{{ cfg.general.keep_backups }} je Projekt</dd>
+        <dt>Max. Löschungen</dt><dd>{{ cfg.general.max_delete }}</dd>
+        <dt>Git-Server</dt><dd class="mono">{{ cfg.git.url or '–' }}</dd>
+        <dt>Marker</dt><dd class="mono">{{ cfg.general.marker }}</dd>
+      </dl>
+    </section>
+    <section class="panel pad" aria-labelledby="wb">
+      <h2 id="wb" class="h2">Weboberfläche</h2>
+      <dl class="kv">
+        <dt>Adresse</dt><dd class="mono">{{ cfg.web.listen }}:{{ cfg.web.port }}{{ ' (HTTPS)' if cfg.web.tls }}</dd>
+        <dt>Neustart</dt><dd>{% if cfg.web.restart_delay %}automatisch nach {{ cfg.web.restart_delay }} s Ruhe{% else %}nur manuell{% endif %}</dd>
+        <dt>Sitzung</dt><dd>{{ cfg.web.session_hours }} h</dd>
+        <dt>Passwort</dt><dd><code>stage web-passwd</code></dd>
+      </dl>
+    </section>
+  </aside>
+</div>
+{% endblock %}

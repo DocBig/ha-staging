@@ -1,0 +1,12 @@
+# /etc/systemd/system/ha-staging-auto.timer
+# Aktivieren: systemctl enable --now ha-staging-auto.timer
+[Unit]
+Description=ha-staging: alle 2 Minuten auf DEPLOY_READY prüfen
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

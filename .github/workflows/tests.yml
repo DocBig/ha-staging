@@ -1,0 +1,21 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    # Gitea liest diese Datei ebenfalls; dort überspringen
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rsync git openssl
+      - run: pip install -r tests/requirements.txt
+      - run: bash -n setup_ha_staging.sh && bash -n pve_create_ct.sh
+      - run: pytest -q

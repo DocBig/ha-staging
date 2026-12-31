@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>{% block title %}HA Staging{% endblock %}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+<script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8fb0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5" opacity=".5"/></svg>
+      <b>HA Staging</b>
+      <small>v{{ version }}</small>
+    </a>
+    <nav class="nav" aria-label="Hauptnavigation">
+      <a href="/" class="{{ 'on' if nav == 'projects' }}">Projekte</a>
+      <a href="/history" class="{{ 'on' if nav == 'history' }}">Verlauf</a>
+      <a href="/settings" class="{{ 'on' if nav == 'settings' }}">Einstellungen</a>
+    </nav>
+    <div class="top-right">
+      {% for h in ha %}
+      <span class="ha" title="SSH {{ 'OK' if h.ssh else 'nicht erreichbar' }}">
+        <span class="dot {{ 'ok' if h.ssh else 'err' }}"></span>
+        HA {{ h.host }}{% if h.version %} · Core {{ h.version }}{% elif not h.ssh %} · nicht erreichbar{% endif %}
+      </span>
+      {% else %}
+      <span class="ha"><span class="dot"></span>Verbindung wird geprüft …</span>
+      {% endfor %}
+      <button type="button" class="linkbtn" data-action="logout">Abmelden</button>
+    </div>
+  </div>
+</header>
+<main class="main">
+{% if pending or restart_job %}
+  <section class="banner" aria-label="Neustart" aria-live="polite" data-deadline="{{ deadline or '' }}" data-restart-job="{{ restart_job }}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8a5300" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+    <div class="txt">
+      {% if restart_job %}
+      <strong>Neustart läuft …</strong>
+      <span class="banner-sub">ha core check und Neustart von Home Assistant, dauert meist 1–2 Minuten. Die Seite aktualisiert sich danach selbst.</span>
+      {% else %}
+      <strong>Neustart vorgemerkt – {{ pending|length }} Integration{{ 'en' if pending|length != 1 }} deployt</strong>
+      <span class="banner-sub">{{ pending|join(', ') }} ·
+        {% if restart_error %}letzter Versuch fehlgeschlagen: {{ restart_error }} – kein automatischer Neustart, bis du erneut deployst oder ihn hier auslöst
+        {%- elif deadline %}ha core check und Neustart in <b class="countdown">…</b>, sobald keine weiteren Deploys folgen
+        {%- else %}automatischer Neustart ist aus (restart_delay = 0){% endif %}
+      </span>
+      {% endif %}
+    </div>
+    {% if not restart_job %}
+    <button type="button" class="btn warn" data-action="restart">Jetzt neu starten</button>
+    <button type="button" class="btn quiet" data-action="restart-discard">Verwerfen</button>
+    {% else %}
+    <button type="button" class="btn quiet" data-action="restart-follow" data-job="{{ restart_job }}">Ausgabe anzeigen</button>
+    {% endif %}
+  </section>
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+<section class="console" id="console" hidden aria-live="polite" aria-label="Ausgabe">
+  <div class="console-head">
+    <b id="console-title">Ausgabe</b>
+    <span class="st" id="console-state">läuft</span>
+    <button type="button" class="close" data-action="reload" id="console-reload" hidden>Seite aktualisieren</button>
+    <button type="button" class="close" data-action="console-close">Schließen</button>
+  </div>
+  <pre id="console-out"></pre>
+</section>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden · HA Staging</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+<script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+<main class="login">
+  <form id="login-form" novalidate>
+    <div class="row">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2457d6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5" opacity=".5"/></svg>
+      <h1 class="h2">HA Staging</h1>
+    </div>
+    {% if not configured %}
+    <p class="res-err">Noch kein Passwort gesetzt. Im Container: <code>stage web-passwd</code></p>
+    {% endif %}
+    <label>Passwort
+      <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    </label>
+    <div class="err" id="login-error" role="alert"></div>
+    <button type="submit" class="btn primary">Anmelden</button>
+  </form>
+</main>
+</body>
+</html>

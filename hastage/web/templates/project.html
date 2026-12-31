@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · HA Staging{% endblock %}
+{% block content %}
+<nav class="crumb" aria-label="Pfad"><a href="/">Projekte</a> <span aria-hidden="true">›</span> {{ p.name }}</nav>
+
+<section class="row">
+  <div class="grow">
+    <div class="row">
+      <h1 class="title">{{ p.name }}</h1>
+      <span class="chip info">{{ 'INTEGRATION' if p.type == 'integration' else 'CARD' }}</span>
+      <span class="chip {{ info.tone }}">{{ info.label }}</span>
+    </div>
+    <div class="path">{{ p.source }} → {{ remote_path }}</div>
+  </div>
+  <div class="row">
+    {% if p.needs_restart %}
+    <label class="check"><input type="checkbox" id="restart-flag" checked>Neustart vormerken</label>
+    {% endif %}
+    {% if info.git %}
+    <button type="button" class="btn" data-action="pull" data-project="{{ p.name }}" data-modified="{{ '1' if info.git.modified else '0' }}" {{ 'disabled' if info.busy }}>Aus Git holen</button>
+    {% endif %}
+    <button type="button" class="btn" data-action="dryrun" data-project="{{ p.name }}" {{ 'disabled' if info.busy }}>Dry-Run</button>
+    <button type="button" class="btn primary" data-action="deploy" data-project="{{ p.name }}" data-restart-flag="1" {{ 'disabled' if info.busy or info.state == 'leer' or not info.deployable }}{% if not info.deployable %} title="Erst Dry-Run ausführen"{% endif %}>Deploy</button>
+  </div>
+</section>
+
+<div class="cols">
+  <div class="col-main">
+
+    <section class="panel" aria-labelledby="dr">
+      <div class="panel-head">
+        <h2 id="dr" class="h2 grow">Dry-Run{% if dryrun %} · {{ dryrun.ts|ts }}{% endif %}</h2>
+        {% if dryrun and dryrun.ok %}
+        <span class="chip warn">{{ dryrun.changed|length }} geändert</span>
+        <span class="chip ok">{{ dryrun.new|length }} neu</span>
+        <span class="chip err">{{ dryrun.deleted|length }} gelöscht</span>
+        {% endif %}
+      </div>
+      {% if dryrun and dryrun.ok and not info.seen %}
+      <div class="empty res-err">Das Staging hat sich seit diesem Dry-Run geändert. <button type="button" class="textbtn" data-action="dryrun" data-project="{{ p.name }}">Neuen Dry-Run ausführen</button></div>
+      {% endif %}
+      {% if not dryrun %}
+      <div class="empty">Noch kein Dry-Run seit dem Start der Oberfläche. <button type="button" class="textbtn" data-action="dryrun" data-project="{{ p.name }}">Jetzt ausführen</button></div>
+      {% elif not dryrun.ok %}
+      <div class="empty res-err">Dry-Run fehlgeschlagen: {{ dryrun.error }}</div>
+      {% elif not (dryrun.new or dryrun.changed or dryrun.deleted or dryrun.new_dirs) %}
+      <div class="empty">Keine Änderungen – HA entspricht dem Staging-Stand.</div>
+      {% else %}
+      <div class="scroll">
+      <table class="t">
+        <thead><tr>
+          <th scope="col" class="w16">Änderung</th>
+          <th scope="col" class="w60">Datei</th>
+          <th scope="col" class="w24 r">Diff</th>
+        </tr></thead>
+        <tbody>
+        {% for f in dryrun.changed %}
+          <tr><td><span class="tag geaendert">geändert</span></td><td class="mono">{{ f }}</td>
+            <td class="r"><button type="button" class="textbtn" data-action="diff" data-project="{{ p.name }}" data-file="{{ f }}">Anzeigen</button></td></tr>
+        {% endfor %}
+        {% for f in dryrun.new %}
+          <tr><td><span class="tag neu">neu</span></td><td class="mono">{{ f }}</td><td class="r muted">–</td></tr>
+        {% endfor %}
+        {% for f in dryrun.new_dirs %}
+          <tr><td><span class="tag ordner">Ordner</span></td><td class="mono">{{ f }}</td><td class="r muted">–</td></tr>
+        {% endfor %}
+        {% for f in dryrun.deleted %}
+          <tr><td><span class="tag geloescht">gelöscht</span></td><td class="mono">{{ f }}</td><td class="r muted">–</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <div class="diff" id="diff" hidden></div>
+      {% endif %}
+    </section>
+
+    <section class="panel pad" aria-labelledby="chk">
+      <h2 id="chk" class="h2">Prüfungen</h2>
+      <ul class="checks">
+      {% for c in checks %}
+        <li>
+          {% if c.ok %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f7a3d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="OK"><path d="m5 12 5 5 9-10"/></svg>
+          {% else %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a3261a" stroke-width="2.5" stroke-linecap="round" role="img" aria-label="Fehler"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          {% endif %}
+          <span>{{ c.name }}{% if c.detail %}<small>{{ c.detail }}</small>{% endif %}</span>
+        </li>
+      {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="bk">
+      <div class="panel-head">
+        <h2 id="bk" class="h2 grow">Backups</h2>
+        <span class="small muted">{{ backups|length }} von max. {{ p.keep_backups }} · Hardlinks</span>
+      </div>
+      {% if backups %}
+      <div class="scroll">
+      <table class="t">
+        <thead><tr>
+          <th scope="col" class="w30">Zeitstempel</th>
+          <th scope="col" class="w40 hide-sm">Erstellt</th>
+          <th scope="col" class="w30 r">Aktion</th>
+        </tr></thead>
+        <tbody>
+        {% for b in backups %}
+          <tr>
+            <td class="mono">{{ b }}{% if b == latest %} <span class="chip accent">latest</span>{% endif %}</td>
+            <td class="hide-sm">{{ b|backup_ts }}</td>
+            <td class="r"><span class="acts-r">
+              <button type="button" class="textbtn" data-action="backupdiff" data-project="{{ p.name }}" data-backup="{{ b }}">Diff</button>
+              <button type="button" class="textbtn danger" data-action="rollback" data-project="{{ p.name }}" data-backup="{{ b }}">Rollback</button>
+            </span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <div class="diff" id="backupdiff" hidden></div>
+      {% else %}
+      <div class="empty">Noch keine Backups. Das erste entsteht beim nächsten Deploy, sobald auf HA ein Stand liegt.</div>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="hist">
+      <div class="panel-head"><h2 id="hist" class="h2 grow">Verlauf</h2></div>
+      {% if history %}
+      <div class="scroll">
+      <table class="t minw">
+        <thead><tr><th scope="col" class="w20">Zeit</th><th scope="col" class="w14">Aktion</th><th scope="col" class="w14">Ergebnis</th><th scope="col" class="w50">Details</th></tr></thead>
+        <tbody>
+        {% for e in history %}
+          <tr><td class="mono">{{ e.ts|ts }}</td><td>{{ labels.get(e.action, e.action) }}</td>
+            <td><span class="{{ 'res-ok' if e.ok else 'res-err' }}">{{ 'OK' if e.ok else 'Fehler' }}</span></td>
+            <td>{{ e.summary }}{% if e.backup %} · Backup {{ e.backup }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% else %}<div class="empty">Noch kein Verlauf.</div>{% endif %}
+    </section>
+  </div>
+
+  <aside class="col-side">
+    <section class="panel pad" aria-labelledby="st">
+      <h2 id="st" class="h2">Status</h2>
+      <dl class="kv">
+        <dt>Abgeglichen</dt><dd>{{ info.last_deploy|ts }}</dd>
+        <dt>Deploy-Stand</dt><dd class="mono">{{ (info.deployed_hash or '–')[:12] }}</dd>
+        <dt>Staging-Stand</dt><dd class="mono">{{ (info.src_hash or '–')[:12] }}</dd>
+        <dt>Ziel</dt><dd>{{ p.target }}</dd>
+        {% if p.type == 'card' %}
+        <dt>Ressource</dt><dd class="mono">{{ p.resource_url }}{% if p.resource == 'update' and info.src_hash %}?v={{ info.src_hash[:8] }}{% endif %}</dd>
+        <dt>Nach Deploy</dt><dd>{{ 'Ressource aktualisieren, kein Neustart' if p.resource == 'update' else 'nichts (resource = off)' }}</dd>
+        {% else %}
+        <dt>Nach Deploy</dt><dd>ha core check, Neustart (gebündelt{% if restart_delay %}, nach {{ restart_delay }} s Ruhe{% endif %})</dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if info.git %}
+    <section class="panel pad" aria-labelledby="gt">
+      <h2 id="gt" class="h2">Git</h2>
+      <dl class="kv">
+        <dt>Repo</dt><dd class="mono">{{ info.git.repo }}</dd>
+        <dt>Branch</dt><dd class="mono">{{ info.git.branch }}</dd>
+        <dt>Pfad</dt><dd class="mono">{{ info.git.path }}</dd>
+        <dt>Commit</dt><dd>{% if info.git.sha %}<span class="mono">{{ info.git.sha[:8] }}</span> {{ info.git.subject }}{% else %}noch nichts geholt{% endif %}</dd>
+        {% if info.git.sha %}<dt>Geholt</dt><dd>{{ info.git.pulled|ts }}</dd>{% endif %}
+      </dl>
+      {% if info.git.modified %}
+      <p class="small res-err">Im Staging liegen Änderungen, die nicht aus Git stammen.</p>
+      {% elif info.git.sha and not info.git.exact %}
+      <p class="small">Das Staging weicht vom geholten Commit ab.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="lg" id="log-panel" data-project="{{ p.name }}">
+      <div class="panel-head">
+        <h2 id="lg" class="h2 grow">HA-Log</h2>
+        <span class="chip info">Filter: {{ p.log_filter }}</span>
+      </div>
+      <div id="log-body"><div class="empty">Wird geladen …</div></div>
+      <div class="log-foot">
+        <span id="log-sum"></span>
+        <button type="button" class="textbtn" data-action="reload-log">Neu laden</button>
+      </div>
+    </section>
+
+    {% if backups and latest %}
+    <section class="panel pad err-border" aria-labelledby="rb">
+      <h2 id="rb" class="h2">Rollback</h2>
+      <p class="small">Spielt den Stand vor dem letzten Deploy ({{ latest }}) zurück. Vorher wird der aktuelle HA-Stand gesichert.</p>
+      <button type="button" class="btn danger" data-action="rollback" data-project="{{ p.name }}" data-backup="latest">Auf latest zurücksetzen</button>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

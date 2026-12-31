@@ -1,0 +1,35 @@
+# /etc/ha-staging/config.toml – Grundkonfiguration von ha-staging
+# Projekte liegen je als eigene Datei in /etc/ha-staging/projects.d/*.toml
+
+[general]
+user = "@SYNC_USER@"                # Systemnutzer für Samba-Share und Deploys
+staging_root = "/srv/staging"       # Share-Wurzel: integrations/<domain>, cards/<name>
+state_dir = "/var/lib/ha-staging"   # Verlauf (state.db), Backups, Locks
+keep_backups = 10                   # Backups je Projekt
+max_delete = 50                     # Abbruch, wenn ein Deploy mehr Dateien löschen würde
+marker = "DEPLOY_READY"             # Marker-Datei für "stage auto" (Timer)
+auto_restart = false                # stage auto: vorgemerkten Neustart gleich ausführen?
+
+[targets.prod]
+host = "@HA_HOST@"
+port = @HA_PORT@
+user = "@HA_USER@"
+remote_sudo = "@REMOTE_SUDO@"       # "" oder "sudo"
+ssh_key = "@SSH_KEY@"
+known_hosts = "@KNOWN_HOSTS@"
+config_dir = "/config"              # in der SSH-App Symlink auf /homeassistant
+# Für Cards (Lovelace-Ressource ?v=<hash>): HA-URL und Long-Lived-Token
+ha_url = "http://@HA_HOST@:8123"
+token_file = "/etc/ha-staging/ha_token"
+verify_tls = true
+
+[git]
+url = ""                            # z. B. "https://gitea.example.lan"; nur dorthin geht der Token
+token_file = "/etc/ha-staging/git_token"   # Token (Gitea, GitHub …), nur Leserecht auf Repositories
+
+[web]
+listen = "0.0.0.0"                  # IP, an die die Weboberfläche bindet
+port = 8443                         # HTTPS
+restart_delay = 30                  # Sekunden Ruhe nach dem letzten Deploy bis zum Neustart (0 = nur manuell)
+session_hours = 12
+tls = true                          # Zertifikat: /var/lib/ha-staging/web/cert.pem (Setup erzeugt es)

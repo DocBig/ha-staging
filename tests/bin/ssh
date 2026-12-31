@@ -1,0 +1,11 @@
+#!/bin/bash
+# Attrappe: führt den Befehl lokal aus. Aufrufe: "ssh … user@host cmd" und rsyncs "ssh … -l user host cmd"
+while (( $# )); do
+    case $1 in
+        -p|-i|-o) shift 2 ;;
+        -l) shift 3; break ;;
+        *@*) shift; break ;;
+        *) echo "ssh-Attrappe: unbekanntes Argument $1" >&2; exit 9 ;;
+    esac
+done
+exec sh -c "$*"

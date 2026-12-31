@@ -1,0 +1,102 @@
+# /etc/samba/smb.conf
+# ha-staging: Samba-Staging-Knoten für HA-Integrationen und Custom Cards
+# Debian-LXC auf Proxmox – EIN Share [staging], kein Gastzugriff, nur SMB3, nur LAN.
+# @SYNC_USER@ ersetzt das Setup-Skript automatisch.
+#
+# Vor dem Einsatz ersetzen:
+#   <DEIN_SUBNETZ>  z. B. 192.168.1.0
+#   <NETZMASKE>     z. B. 255.255.255.0 (für /24) oder 255.255.0.0 (für /16)
+# Prüfen: testparm -s
+
+[global]
+   # --- Identität / Rolle ------------------------------------------------
+   workgroup = WORKGROUP
+   server string = ha staging
+   server role = standalone server
+   security = user
+   passdb backend = tdbsam
+
+   # --- Netzwerk ----------------------------------------------------------
+   # Nur an eth0 (und lo für lokale Tests) binden, nur Port 445,
+   # kein NetBIOS (nmbd wird im Setup maskiert).
+   interfaces = lo eth0
+   bind interfaces only = yes
+   smb ports = 445
+   disable netbios = yes
+
+   # Zugriff nur aus dem lokalen Subnetz; alles andere wird abgewiesen.
+   # Format Netz/Netzmaske ist in allen Samba-Versionen eindeutig.
+   hosts allow = 127.0.0.1 <DEIN_SUBNETZ>/<NETZMASKE>
+   hosts deny = 0.0.0.0/0
+
+   # --- Protokoll & Kryptografie ------------------------------------------
+   # SMB1/SMB2 verweigern, nur SMB3.x zulassen.
+   server min protocol = SMB3
+   # "smb encrypt" ist seit Samba 4.15 ein Synonym für "server smb encrypt".
+   # desired = Verschlüsselung, wenn der Client sie kann (Win10+/macOS/Linux: ja).
+   # Wer unverschlüsselte Verbindungen komplett ablehnen will: required.
+   server smb encrypt = desired
+   server signing = mandatory
+   ntlm auth = ntlmv2-only
+
+   # --- Anonymer und Gastzugriff aus --------------------------------------
+   map to guest = Never
+   restrict anonymous = 2
+   usershare allow guests = no
+   usershare max shares = 0
+
+   # --- Drucken komplett aus ------------------------------------------------
+   load printers = no
+   printing = bsd
+   printcap name = /dev/null
+   disable spoolss = yes
+   show add printer wizard = no
+
+   # --- Logging -------------------------------------------------------------
+   logging = file
+   log file = /var/log/samba/log.%m
+   max log size = 1000
+   log level = 1 auth_audit:2
+
+   # --- macOS-Kompatibilität ----------------------------------------------
+   # Apple-SMB2-Erweiterungen aktivieren. Muss global stehen, damit es für
+   # alle Shares gleich ausgehandelt wird.
+   fruit:aapl = yes
+   fruit:model = MacSamba
+
+[staging]
+   comment = HA-Staging: integrations/<domain>, cards/<name>
+   path = /srv/staging
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @SYNC_USER@
+
+   # Alle Zugriffe laufen als Sync-Nutzer -> einheitliche Besitzer,
+   # stage (läuft als derselbe Nutzer) kann alles lesen.
+   force user = @SYNC_USER@
+   force group = @SYNC_USER@
+   create mask = 0644
+   force create mode = 0644
+   directory mask = 0755
+   force directory mode = 0755
+   inherit permissions = no
+
+   # macOS (Paket samba-vfs-modules): Finder-Metadaten landen als Stream in
+   # Extended Attributes statt in ._-Dateien. Resource Forks bleiben als Datei
+   # (fruit:resource = file), weil große Forks die xattr-Grenze von ext4 sprengen.
+   vfs objects = catia fruit streams_xattr
+   fruit:metadata = stream
+   fruit:resource = file
+   fruit:veto_appledouble = yes
+   fruit:delete_empty_adfiles = yes
+   fruit:wipe_intentionally_left_blank_rfork = yes
+   fruit:posix_rename = yes
+
+   # Bewusst KEIN veto files: Der Finder bricht mit Fehler -43 ab, sobald er
+   # eine Datei/einen Ordner (._*, .DS_Store, __pycache__, *.pyc) nicht
+   # anlegen darf. rsync filtert all das beim Deploy heraus.
+
+   # Keine symbolischen Links aus dem Share herausfolgen lassen.
+   follow symlinks = no
+   wide links = no

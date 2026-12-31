@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Verlauf · HA Staging{% endblock %}
+{% block content %}
+<h1 class="title">Verlauf</h1>
+<div class="panel scroll">
+  {% if history %}
+  <table class="t minw">
+    <thead><tr>
+      <th scope="col" class="w16">Zeit</th>
+      <th scope="col" class="w20">Projekt</th>
+      <th scope="col" class="w12">Aktion</th>
+      <th scope="col" class="w10">Ergebnis</th>
+      <th scope="col" class="w40">Details</th>
+    </tr></thead>
+    <tbody>
+    {% for e in history %}
+      <tr>
+        <td class="mono">{{ e.ts|ts(true) }}</td>
+        <td><a href="/p/{{ e.project }}">{{ e.project }}</a></td>
+        <td>{{ labels.get(e.action, e.action) }}</td>
+        <td><span class="{{ 'res-ok' if e.ok else 'res-err' }}">{{ 'OK' if e.ok else 'Fehler' }}</span></td>
+        <td>{{ e.summary }}{% if e.backup %} · Backup {{ e.backup }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Noch keine Aktivität.</div>
+  {% endif %}
+</div>
+{% endblock %}
