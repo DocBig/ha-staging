@@ -57,7 +57,7 @@ port 2222. Replace them with your own.
 **1. On the Proxmox host**, create the container and copy the package into it:
 
 ```bash
-wget https://github.com/DocBig/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
+wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
 tar -xzf ha-staging-2.2.1.tar.gz
 CTID=150 CT_IP=192.168.1.70/24 CT_GW=192.168.1.1 FW_SUBNET=192.168.1.0/24 ./ha-staging/pve_create_ct.sh
 pct push 150 ha-staging-2.2.1.tar.gz /root/ha-staging-2.2.1.tar.gz

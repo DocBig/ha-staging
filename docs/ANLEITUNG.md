@@ -115,7 +115,7 @@ Beispielwerte: CT 150, Container-IP `192.168.1.70`, HA-VM `192.168.1.75`, SSH-Ap
 
 **1. Container anlegen (Proxmox-Host):**
 ```bash
-wget https://github.com/DocBig/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
+wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
 tar -xzf ha-staging-2.2.1.tar.gz && cd ha-staging
 CTID=150 CT_IP=192.168.1.70/24 CT_GW=192.168.1.1 FW_SUBNET=192.168.1.0/24 ./pve_create_ct.sh
 ```

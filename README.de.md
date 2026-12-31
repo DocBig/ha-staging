@@ -52,7 +52,7 @@ Sicherung). Auf einem Proxmox-Host verweigert es den Start.
 - [Änderungen je Version](CHANGELOG.md)
 
 Das Paket `ha-staging-<Version>.tar.gz` liegt unter
-[Releases](https://github.com/DocBig/ha-staging/releases).
+[Releases](https://github.com/DocBigs-Lab/ha-staging/releases).
 
 ## Entwicklung
 
