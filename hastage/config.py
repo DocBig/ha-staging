@@ -13,7 +13,7 @@ DEFAULT_CONFIG = Path(os.environ.get("HASTAGE_CONFIG", "/etc/ha-staging/config.t
 PROJECT_TYPES = ("integration", "card")
 SAFE_REL = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 REPO_RE = re.compile(r"^https://[A-Za-z0-9.-]+(:\d+)?(/[A-Za-z0-9._~-]+)+$")
-BRANCH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
+BRANCH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/+#@=-]*$")
 SAFE_ABS = re.compile(r"^/[A-Za-z0-9._/-]*$")
 NAME_RE = {
     # HA-Domains: Kleinbuchstaben, Ziffern, Unterstrich
@@ -175,6 +175,11 @@ def _load_git(d: dict) -> Git:
         str(d.get("token_file", "/etc/ha-staging/git_token")), "[git]")))
 
 
+def valid_branch(name: str) -> bool:
+    return bool(BRANCH_RE.match(name)) and len(name) <= 200 and ".." not in name and "//" not in name \
+        and not name.endswith(("/", ".", ".lock"))
+
+
 def _load_repo(d: dict, ptype: str, domain: str | None, w: str) -> tuple[str, str, str]:
     if "repo" not in d:
         for key in ("branch", "path"):
@@ -183,7 +188,7 @@ def _load_repo(d: dict, ptype: str, domain: str | None, w: str) -> tuple[str, st
         return "", "main", ""
     repo = _check_url(str(d["repo"]), w)
     branch = str(d.get("branch", "main"))
-    if not BRANCH_RE.match(branch) or ".." in branch or "//" in branch or branch.endswith(("/", ".", ".lock")):
+    if not valid_branch(branch):
         raise ConfigError(f"{w}: branch '{branch}' unzulässig")
     if "path" not in d and ptype == "card":
         raise ConfigError(f"{w}: path fehlt – Ordner oder Datei der Card im Repo, z. B. \"dist\"")

@@ -13,6 +13,8 @@ zeigt dir, was sich auf Home Assistant ändern würde, rollt ihn aus und bei Bed
 - **Zwei Quellen:** ein SMB-Share, in den du direkt speicherst, oder ein Git-Repo (Gitea, GitHub
   und andere per HTTPS). Der Abruf aus Git füllt nur das Staging. Auf Home Assistant landet erst
   etwas, wenn du deployst.
+- **Zweige testen:** Auf der Projektseite oder mit `--branch` holst du einen anderen Zweig ins
+  Staging, ohne die Konfiguration zu ändern.
 - **Prüfungen vor jedem Deploy:** Manifest, Version, Python-Syntax und JSON-Dateien bei
   Integrationen, die Einstiegsdatei bei Cards.
 - **Dry-Run:** listet neue, geänderte und gelöschte Dateien, mit Diff pro Datei.

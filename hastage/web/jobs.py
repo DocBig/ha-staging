@@ -118,11 +118,11 @@ class JobManager:
                 job.result = entry
         return self.start(name, "dry-run", fn)
 
-    def pull(self, name: str, force: bool) -> Job:
+    def pull(self, name: str, force: bool, branch: str | None = None) -> Job:
         p = self.stage.project(name)
 
         def fn(job: Job) -> None:
-            if self.stage.pull(p, job.emit, force=force):
+            if self.stage.pull(p, job.emit, force=force, branch=branch):
                 self.dryruns.pop(name, None)
         return self.start(name, "pull", fn)
 

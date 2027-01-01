@@ -9,6 +9,7 @@
       <h1 class="title">{{ p.name }}</h1>
       <span class="chip info">{{ 'INTEGRATION' if p.type == 'integration' else 'CARD' }}</span>
       <span class="chip {{ info.tone }}">{{ info.label }}</span>
+      {% if info.git and info.git.test %}<span class="chip accent">Test-Zweig {{ info.git.branch }}</span>{% endif %}
     </div>
     <div class="path">{{ p.source }} → {{ remote_path }}</div>
   </div>
@@ -17,7 +18,13 @@
     <label class="check"><input type="checkbox" id="restart-flag" checked>Neustart vormerken</label>
     {% endif %}
     {% if info.git %}
-    <button type="button" class="btn" data-action="pull" data-project="{{ p.name }}" data-modified="{{ '1' if info.git.modified else '0' }}" {{ 'disabled' if info.busy }}>Aus Git holen</button>
+    <label class="pick">Zweig
+      <select id="git-branch" data-project="{{ p.name }}">
+        <option value="{{ info.git.branch }}" selected>{{ info.git.branch }}{{ ' (Standard)' if not info.git.test }}</option>
+        {% if info.git.test %}<option value="{{ info.git.default_branch }}">{{ info.git.default_branch }} (Standard)</option>{% endif %}
+      </select>
+    </label>
+    <button type="button" class="btn" data-action="pull" data-branch-select="1" data-project="{{ p.name }}" data-modified="{{ '1' if info.git.modified else '0' }}" {{ 'disabled' if info.busy }}>Aus Git holen</button>
     {% endif %}
     <button type="button" class="btn" data-action="dryrun" data-project="{{ p.name }}" {{ 'disabled' if info.busy }}>Dry-Run</button>
     <button type="button" class="btn primary" data-action="deploy" data-project="{{ p.name }}" data-restart-flag="1" {{ 'disabled' if info.busy or info.state == 'leer' or not info.deployable }}{% if not info.deployable %} title="Erst Dry-Run ausführen"{% endif %}>Deploy</button>
@@ -164,7 +171,7 @@
       <h2 id="gt" class="h2">Git</h2>
       <dl class="kv">
         <dt>Repo</dt><dd class="mono">{{ info.git.repo }}</dd>
-        <dt>Branch</dt><dd class="mono">{{ info.git.branch }}</dd>
+        <dt>Zweig</dt><dd><span class="mono">{{ info.git.branch }}</span>{% if info.git.test %} · Test, Standard ist <span class="mono">{{ info.git.default_branch }}</span>{% endif %}</dd>
         <dt>Pfad</dt><dd class="mono">{{ info.git.path }}</dd>
         <dt>Commit</dt><dd>{% if info.git.sha %}<span class="mono">{{ info.git.sha[:8] }}</span> {{ info.git.subject }}{% else %}noch nichts geholt{% endif %}</dd>
         {% if info.git.sha %}<dt>Geholt</dt><dd>{{ info.git.pulled|ts }}</dd>{% endif %}

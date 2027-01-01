@@ -16,7 +16,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .. import __version__
 from .. import checks as chk
-from ..config import SAFE_REL, Config
+from ..config import SAFE_REL, Config, valid_branch
 from ..core import Stage, StageError
 from ..haws import HAApiError, check_token
 from ..remote import Remote, RemoteError
@@ -274,7 +274,21 @@ def create_app(cfg: Config) -> FastAPI:
         if not project_or_404(name).repo:
             return JSONResponse({"error": "Projekt hat kein Git-Repo"}, 400)
         data = await body(request)
-        return job_response(lambda: jobs.pull(name, data.get("force") is True))
+        branch = data.get("branch") or None
+        if branch is not None and not (isinstance(branch, str) and valid_branch(branch)):
+            return JSONResponse({"error": "Ungültiger Zweig"}, 400)
+        return job_response(lambda: jobs.pull(name, data.get("force") is True, branch))
+
+    @app.get("/api/projects/{name}/branches")
+    def api_branches(request: Request, name: str):
+        api_guard(request)
+        p = project_or_404(name)
+        if not p.repo:
+            return JSONResponse({"error": "Projekt hat kein Git-Repo"}, 400)
+        try:
+            return {"branches": stage.branches(p), "active": stage.active_branch(p), "default": p.branch}
+        except RemoteError as e:
+            return JSONResponse({"error": str(e)}, 502)
 
     @app.post("/api/projects/{name}/dryrun")
     def api_dryrun(request: Request, name: str):

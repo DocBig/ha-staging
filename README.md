@@ -57,10 +57,10 @@ port 2222. Replace them with your own.
 **1. On the Proxmox host**, create the container and copy the package into it:
 
 ```bash
-wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
-tar -xzf ha-staging-2.2.1.tar.gz
+wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.3.0/ha-staging-2.3.0.tar.gz
+tar -xzf ha-staging-2.3.0.tar.gz
 CTID=150 CT_IP=192.168.1.70/24 CT_GW=192.168.1.1 FW_SUBNET=192.168.1.0/24 ./ha-staging/pve_create_ct.sh
-pct push 150 ha-staging-2.2.1.tar.gz /root/ha-staging-2.2.1.tar.gz
+pct push 150 ha-staging-2.3.0.tar.gz /root/ha-staging-2.3.0.tar.gz
 pct enter 150
 ```
 
@@ -68,7 +68,7 @@ pct enter 150
 Samba password and a password for the web interface:
 
 ```bash
-cd /root && tar -xzf ha-staging-2.2.1.tar.gz && cd ha-staging
+cd /root && tar -xzf ha-staging-2.3.0.tar.gz && cd ha-staging
 SMB_SUBNET=192.168.1.0/255.255.255.0 HA_HOST=192.168.1.75 HA_PORT=2222 bash setup_ha_staging.sh
 ```
 
@@ -133,13 +133,15 @@ url = "https://gitea.example.lan"
 |---|---|
 | `stage list` | all projects and their state |
 | `stage pull <project>` | fetch from Git into staging; Home Assistant stays untouched |
+| `stage pull <project> --branch <name>` | test another branch; stays selected until you choose again |
 | `stage n <project>` | dry run |
 | `stage deploy <project> --restart` | check, back up, deploy, restart once |
 | `stage rollback <project> --restart` | restore the state before the last deploy |
 | `stage log <project>` | Home Assistant log filtered for the project |
 | `stage check` | test configuration, SSH, HA API and Git access |
 
-In the web interface, Git projects can only be deployed after a dry run of exactly that state.
+The project page has a branch selector for the same purpose, and a test branch is clearly marked.
+Git projects can only be deployed after a dry run of exactly that state in the web interface.
 
 All options, the security concept and troubleshooting are in the
 [full manual (German)](docs/ANLEITUNG.md).

@@ -76,14 +76,14 @@ restart_delay = 0
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", str(self.work), *args],
                        check=True, capture_output=True)
 
-    def push(self, msg, files):
+    def push(self, msg, files, branch="main"):
         for name, text in files.items():
             f = self.work / name
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(text)
         self.git("add", "-A")
         self.git("commit", "-qm", msg)
-        self.git("push", "-qf", str(self.bare), "HEAD:main")
+        self.git("push", "-qf", str(self.bare), f"HEAD:refs/heads/{branch}")
 
 
 @pytest.fixture

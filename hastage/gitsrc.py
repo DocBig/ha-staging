@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import Config, Project
+from .config import Config, Project, valid_branch
 from .remote import RemoteError
 
 Emit = Callable[[str], None]
@@ -36,11 +36,14 @@ class Commit:
 
 
 class GitSource:
-    def __init__(self, cfg: Config, p: Project):
+    def __init__(self, cfg: Config, p: Project, branch: str | None = None):
         if not p.repo:
             raise GitError(f"{p.name}: kein 'repo' in der Projektdatei")
         self.cfg = cfg
         self.p = p
+        self.branch = branch or p.branch
+        if not valid_branch(self.branch):
+            raise GitError(f"Unzulässiger Zweig '{self.branch}'")
         self.home = cfg.general.state_dir
         self.dir = cfg.general.state_dir / "git" / f"{p.name}.git"
 
@@ -93,16 +96,24 @@ class GitSource:
             return (f"Zugriff auf {self.p.repo} verweigert – Token in {self.cfg.git.token_file} "
                     "und url unter [git] prüfen")
         if "couldn't find remote ref" in low:
-            return f"Branch '{self.p.branch}' gibt es in {self.p.repo} nicht"
+            hint = f" – zurück zum Standard: Zweig '{self.p.branch}' wählen" if self.branch != self.p.branch else ""
+            return f"Zweig '{self.branch}' gibt es in {self.p.repo} nicht{hint}"
         if "not found" in low and "repository" in low:
             return f"Repo {self.p.repo} nicht gefunden (oder ohne Token nicht sichtbar)"
         return "git: " + (err.splitlines()[-1] if err else "unbekannter Fehler")
 
     # ------------------------------------------------------------------ Zugriff
     def remote_head(self) -> str:
-        out = self._git("ls-remote", "--exit-code", self.p.repo, f"refs/heads/{self.p.branch}",
-                        auth=True, timeout=30)
+        out = self._git("ls-remote", self.p.repo, f"refs/heads/{self.branch}", auth=True, timeout=30)
+        if not out:
+            raise GitError(self._explain("couldn't find remote ref"))
         return out.decode().split("\t", 1)[0]
+
+    def branches(self) -> list[str]:
+        """Zweige im Repo, Standard-Zweig zuerst."""
+        out = self._git("ls-remote", "--heads", self.p.repo, auth=True, timeout=30).decode("utf-8", "replace")
+        names = [line.split("\trefs/heads/", 1)[1] for line in out.splitlines() if "\trefs/heads/" in line]
+        return sorted((n for n in names if valid_branch(n)), key=lambda n: (n != self.p.branch, n.lower()))
 
     def fetch(self) -> Commit:
         if not (self.dir / "HEAD").is_file():
@@ -110,7 +121,7 @@ class GitSource:
             self._git("init", "-q", "--bare", str(self.dir))
         d = f"--git-dir={self.dir}"
         self._git(d, "fetch", "-q", "--depth=1", "--no-tags", self.p.repo,
-                  f"+refs/heads/{self.p.branch}:{REF}", auth=True)
+                  f"+refs/heads/{self.branch}:{REF}", auth=True)
         out = self._git(d, "log", "-1", "--no-show-signature", "--format=%H%x00%s%x00%cI", REF)
         sha, subject, ts = out.decode("utf-8", "replace").strip().split("\0")
         if not SHA_RE.match(sha):

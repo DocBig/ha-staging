@@ -71,7 +71,8 @@ def cmd_status(st: Stage, a) -> int:
     emit(f"Backups:        {s['backups']}" + (f" (latest {s['latest_backup']})" if s['latest_backup'] else ""))
     g = s["git"]
     if g:
-        emit(f"Git:            {g['repo']} ({g['branch']}, {g['path']})")
+        emit(f"Git:            {g['repo']} ({g['branch']}, {g['path']})"
+             + (f" – Test-Zweig, Standard ist {g['default_branch']}" if g["test"] else ""))
         emit("Commit:         " + (f"{g['sha'][:8]} „{g['subject']}“, geholt {g['pulled']}" if g["sha"] else "–")
              + (" – Staging weicht davon ab" if g["sha"] and not g["exact"] else ""))
     if p.type == "card":
@@ -88,8 +89,17 @@ def _each(st: Stage, names: list[str]):
 
 def cmd_pull(st: Stage, a) -> int:
     for p in _each(st, a.projects):
-        st.pull(p, emit, force=a.force)
+        st.pull(p, emit, force=a.force, branch=a.branch)
         emit("")
+    return 0
+
+
+def cmd_branches(st: Stage, a) -> int:
+    p = st.project(a.project)
+    active = st.active_branch(p)
+    for b in st.branches(p):
+        notes = [t for t, on in (("Standard", b == p.branch), ("gewählt", b == active)) if on]
+        emit(b + (f"  ({', '.join(notes)})" if notes else ""))
     return 0
 
 
@@ -191,7 +201,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("pull", help="Stand aus Git ins Staging holen (HA bleibt unberührt)")
     s.add_argument("projects", nargs="+")
     s.add_argument("--force", action="store_true", help="Änderungen im Staging überschreiben")
+    s.add_argument("--branch", help="Zweig zum Testen; gilt bis zur nächsten Auswahl")
     s.set_defaults(fn=cmd_pull)
+
+    s = sub.add_parser("branches", help="Zweige im Git-Repo eines Projekts")
+    s.add_argument("project")
+    s.set_defaults(fn=cmd_branches)
 
     s = sub.add_parser("dry-run", aliases=["n"], help="zeigen, was sich auf HA ändern würde")
     s.add_argument("projects", nargs="+")

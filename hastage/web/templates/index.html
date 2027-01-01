@@ -33,12 +33,13 @@
     <dl class="kv">
       <dt>Abgeglichen</dt><dd>{{ c.last_deploy|ts }}{% if c.pending %} · Neustart vorgemerkt{% endif %}</dd>
       <dt>Backups</dt><dd>{{ c.backups }}{% if c.latest_backup %} · zuletzt {{ c.latest_backup|backup_ts }}{% endif %}</dd>
+      {% if c.git and c.git.test %}<dt>Test-Zweig</dt><dd><span class="chip accent">{{ c.git.branch }}</span></dd>{% endif %}
       {% if c.git %}<dt>Commit</dt><dd>{% if c.git.modified %}Staging von Hand geändert{% elif c.git.exact %}<span class="mono">{{ c.git.sha[:8] }}</span> {{ c.git.subject }}{% elif c.git.sha %}Staging weicht von {{ c.git.sha[:8] }} ab{% else %}noch nichts geholt{% endif %}</dd>{% endif %}
       {% if c.marker %}<dt>Marker</dt><dd>DEPLOY_READY liegt bereit</dd>{% endif %}
     </dl>
     <div class="acts">
       {% if c.git %}
-      <button type="button" class="btn flex1" data-action="pull" data-project="{{ c.name }}" data-modified="{{ '1' if c.git.modified else '0' }}" title="Stand aus Git ins Staging holen" {{ 'disabled' if c.busy }}>Holen</button>
+      <button type="button" class="btn flex1" data-action="pull" data-project="{{ c.name }}" data-modified="{{ '1' if c.git.modified else '0' }}" title="Zweig {{ c.git.branch }} ins Staging holen" {{ 'disabled' if c.busy }}>Holen</button>
       {% endif %}
       <button type="button" class="btn flex1" data-action="dryrun" data-project="{{ c.name }}" {{ 'disabled' if c.busy }}>Dry-Run</button>
       <button type="button" class="btn flex1 {{ 'primary' if c.state in ('geändert', 'unbekannt') }}" data-action="deploy" data-project="{{ c.name }}" data-restart="{{ '1' if c.type == 'integration' else '0' }}" {{ 'disabled' if c.busy or c.state in ('leer', 'synchron') or not c.deployable }}{% if not c.deployable %} title="Erst Dry-Run ausführen"{% endif %}>Deploy</button>

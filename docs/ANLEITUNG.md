@@ -9,7 +9,7 @@ Bei Cards setzt `stage` zusätzlich die Lovelace-Ressource auf `?v=<hash>`, dami
 neue Version lädt. Alles, was die CLI kann, geht auch über eine Weboberfläche unter
 `https://<LXC_IP>:8443`.
 
-Stand 2.2.1 (31.12.2026) · Kern, CLI und Weboberfläche
+Stand 2.3.0 (01.01.2027) · Kern, CLI und Weboberfläche
 
 ---
 
@@ -115,8 +115,8 @@ Beispielwerte: CT 150, Container-IP `192.168.1.70`, HA-VM `192.168.1.75`, SSH-Ap
 
 **1. Container anlegen (Proxmox-Host):**
 ```bash
-wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.2.1/ha-staging-2.2.1.tar.gz
-tar -xzf ha-staging-2.2.1.tar.gz && cd ha-staging
+wget https://github.com/DocBigs-Lab/ha-staging/releases/download/v2.3.0/ha-staging-2.3.0.tar.gz
+tar -xzf ha-staging-2.3.0.tar.gz && cd ha-staging
 CTID=150 CT_IP=192.168.1.70/24 CT_GW=192.168.1.1 FW_SUBNET=192.168.1.0/24 ./pve_create_ct.sh
 ```
 Der Container bekommt 512 MB RAM und 256 MB Swap. Mit `FW_SUBNET` erlaubt die CT-Firewall nur
@@ -125,8 +125,8 @@ Proxmox-Firewall auf Datacenter-Ebene aktiv ist.
 
 **2. Paket hineinkopieren und Setup ausführen – im Container, nicht auf dem Host:**
 ```bash
-pct push 150 ../ha-staging-2.2.1.tar.gz /root/ha-staging-2.2.1.tar.gz
-pct exec 150 -- tar -xzf /root/ha-staging-2.2.1.tar.gz -C /root
+pct push 150 ../ha-staging-2.3.0.tar.gz /root/ha-staging-2.3.0.tar.gz
+pct exec 150 -- tar -xzf /root/ha-staging-2.3.0.tar.gz -C /root
 pct enter 150
 cd /root/ha-staging
 SMB_SUBNET=192.168.1.0/255.255.255.0 HA_HOST=192.168.1.75 HA_PORT=2222 bash setup_ha_staging.sh
@@ -257,6 +257,22 @@ Danach `systemctl restart ha-staging-web` und `stage check`.
 **Ablauf:** `git push`, dann **Aus Git holen** (oder `stage pull weather_station`), Dry-Run,
 Deploy. Der Verlauf nennt den Commit.
 
+**Anderen Zweig testen:** Auf der Projektseite den Zweig neben **Aus Git holen** wählen und holen,
+oder auf der Konsole:
+```bash
+stage branches weather_station                  # Zweige im Repo
+stage pull weather_station --branch feature/x   # Test-Zweig holen
+stage pull weather_station --branch main        # zurück zum Standard
+```
+- Die Auswahl gilt für dieses Projekt, bis du einen anderen Zweig holst, auch für „Holen“ auf der
+  Kachel und `stage pull` ohne `--branch`. Die Projektdatei bleibt unverändert, ihr `branch` ist
+  der Standard.
+- Ein Test-Zweig ist auf Kachel und Projektseite markiert und steht beim Deploy im Verlauf.
+- Zurück zum Standard heißt: `main` holen und **erneut deployen**. Vorher läuft auf HA weiter der
+  Test-Stand.
+
+**Regeln für den Abruf:**
+
 - **Geprüft wird vor der Übernahme.** Besteht der Commit die Prüfungen nicht, bleibt das Staging,
   wie es war.
 - **Handänderungen sind geschützt.** Liegt im Staging etwas, das weder aus Git stammt noch je
@@ -277,7 +293,8 @@ Deploy. Der Verlauf nennt den Commit.
 |---|---|
 | `stage list` | alle Projekte mit Zustand, vorgemerkter Neustart |
 | `stage status <p>` | Details: Pfade, Hashes, letzte Aktion, Backups, Ressource |
-| `stage pull <p…> [--force]` | Stand aus Git ins Staging holen, HA bleibt unberührt (Abschnitt 4a) |
+| `stage pull <p…> [--branch <zweig>] [--force]` | Stand aus Git ins Staging holen, HA bleibt unberührt (Abschnitt 4a) |
+| `stage branches <p>` | Zweige im Git-Repo, mit Standard und aktueller Auswahl |
 | `stage n <p…>` / `stage dry-run <p…>` | prüfen und zeigen, was sich ändern würde |
 | `stage deploy <p…>` | prüfen, Backup ziehen, synchronisieren; bei Cards Ressource setzen |
 | `stage deploy <p…> --restart` | danach ein gebündelter Neustart (`ha core check` + `ha core restart`) |
@@ -378,7 +395,8 @@ Python-Pakete kommen aus Debian, Node gibt es nicht.
 - **Git-Projekte:** Kachel und Projektseite zeigen den geholten Commit und den Knopf „Holen“ bzw.
   „Aus Git holen“. Deploy ist erst nach einem passenden Dry-Run frei (Abschnitt 4a).
 - **Live-Ausgabe:** Jede Aktion läuft im Hintergrund. Die Ausgabe erscheint unten in einer
-  Konsole, genau wie in der CLI. Danach lädt die Seite neu. Pro Projekt läuft immer nur ein
+  Konsole, genau wie in der CLI. Sie bleibt offen, bis du sie schließt (auch mit Esc). Die Seite dahinter
+  aktualisiert sich von selbst. Pro Projekt läuft immer nur ein
   Vorgang, ein Neustart sperrt alle anderen.
 - **Gebündelter Neustart:**
   - Deploy mit „Neustart vormerken“ setzt eine Vormerkung, der Banner zeigt den Countdown.
@@ -536,6 +554,7 @@ cat /tmp/ha_key >> "$KH"            # nur wenn er übereinstimmt
 | `Zugriff auf … verweigert` | Token in `git_token` oder `url` unter `[git]` falsch, Token ohne Leserecht |
 | `Im Staging liegen Änderungen, die nicht aus Git stammen` | erst sichern oder committen, dann `stage pull --force` |
 | `Das Staging hat sich seit dem Dry-Run geändert` | neuen Dry-Run ausführen |
+| `Zweig '…' gibt es in … nicht` | Zweig gelöscht oder vertippt: anderen wählen, z. B. `--branch main` |
 | `git: … certificate …` | Zertifikat des Git-Servers ist im Container nicht vertrauenswürdig: eigene CA nach `/usr/local/share/ca-certificates/` und `update-ca-certificates` |
 | `Host key verification failed` | Abschnitt 12.2 |
 | Browser: „Verbindung ist nicht privat“ | Selbstsigniertes Zertifikat einmal bestätigen oder eigenes einsetzen (9a) |

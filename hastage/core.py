@@ -124,13 +124,22 @@ class Stage:
         }
 
     # ------------------------------------------------------------------ Git
+    def active_branch(self, p: Project) -> str:
+        """Zuletzt gewählter Test-Zweig, sonst der Standard aus der Projektdatei."""
+        pull = self.state.last_pull(p.name)
+        return (pull["test_branch"] if pull else "") or p.branch
+
+    def branches(self, p: Project) -> list[str]:
+        return GitSource(self.cfg, p).branches()
+
     def _git_info(self, p: Project, src_hash: str | None, last) -> dict | None:
         if not p.repo:
             return None
         pull = self.state.last_pull(p.name)
         known = {EMPTY_HASH, pull["src_hash"] if pull else None, last["src_hash"] if last else None}
         return {
-            "repo": p.repo, "branch": p.branch, "path": p.path,
+            "repo": p.repo, "branch": self.active_branch(p), "default_branch": p.branch, "path": p.path,
+            "test": self.active_branch(p) != p.branch,
             "sha": pull["sha"] if pull else None, "subject": pull["subject"] if pull else "",
             "commit_ts": pull["commit_ts"] if pull else None, "pulled": pull["ts"] if pull else None,
             # Staging entspricht genau dem abgerufenen Commit
@@ -139,11 +148,16 @@ class Stage:
             "modified": src_hash is not None and src_hash not in known,
         }
 
-    def pull(self, p: Project, emit: Emit, force: bool = False) -> bool:
-        """Branch-Stand ins Staging holen. HA bleibt unberührt. True, wenn sich das Staging ändert."""
-        src = GitSource(self.cfg, p)
+    def pull(self, p: Project, emit: Emit, force: bool = False, branch: str | None = None) -> bool:
+        """Stand eines Zweigs ins Staging holen. HA bleibt unberührt. True, wenn sich das Staging ändert.
+        branch: gilt ab jetzt für dieses Projekt; None = zuletzt gewählter Zweig."""
+        src = GitSource(self.cfg, p, branch or self.active_branch(p))
+        test = src.branch if src.branch != p.branch else ""
+        label = f" (Test-Zweig {test})" if test else ""
         with self.lock(p.name):
-            emit(f"== Abruf {p.name} <- {p.repo} ({p.branch}, {p.path})")
+            emit(f"== Abruf {p.name} <- {p.repo} ({src.branch}, {p.path})")
+            if test:
+                emit(f"  Test-Zweig, Standard ist {p.branch}")
             tmp = old = None
             try:
                 c = src.fetch()
@@ -161,7 +175,7 @@ class Stage:
                 has_src = p.source.is_dir() and any(p.source.iterdir())
                 cur_hash = chk.tree_hash(p.source, self.g.marker) if has_src else None
                 if cur_hash == new_hash:
-                    self.state.set_pull(p.name, c.sha, c.subject, c.ts, new_hash)
+                    self.state.set_pull(p.name, c.sha, c.subject, c.ts, new_hash, test)
                     emit("Ergebnis: Staging ist bereits auf diesem Stand")
                     return False
                 info = self._git_info(p, cur_hash, self.state.last_deploy(p.name))
@@ -182,8 +196,8 @@ class Stage:
                     if old:
                         os.rename(old / "src", p.source)
                     raise
-                self.state.set_pull(p.name, c.sha, c.subject, c.ts, new_hash)
-                self.state.add_event(p.name, "pull", True, f"Commit {c.label}: {res.summary()}")
+                self.state.set_pull(p.name, c.sha, c.subject, c.ts, new_hash, test)
+                self.state.add_event(p.name, "pull", True, f"Commit {c.label}{label}: {res.summary()}")
                 emit(f"Ergebnis: Staging aktualisiert ({res.summary()}), HA unverändert")
                 return True
             except (StageError, GitError, OSError) as e:
@@ -402,6 +416,8 @@ class Stage:
             pull = self.state.last_pull(p.name) if p.repo else None
             if pull and pull["src_hash"] == src_hash:
                 summary += f", Commit {pull['sha'][:8]}"
+                if self.active_branch(p) != p.branch:
+                    summary += f" (Test-Zweig {self.active_branch(p)})"
 
             if p.type == "card" and p.resource == "update":
                 emit("Lovelace-Ressource:")
@@ -556,7 +572,9 @@ class Stage:
                 emit(f"Hinweis: Quellordner für {p.name} fehlt: {p.source}")
             if p.repo:
                 try:
-                    emit(f"Git {p.name}: OK, {p.branch} steht auf {GitSource(self.cfg, p).remote_head()[:8]}")
+                    src = GitSource(self.cfg, p, self.active_branch(p))
+                    emit(f"Git {p.name}: OK, {src.branch} steht auf {src.remote_head()[:8]}"
+                         + ("" if src.branch == p.branch else f" (Test-Zweig, Standard ist {p.branch})"))
                 except GitError as e:
                     emit(f"Git {p.name}: FEHLER: {e}")
                     ok = False

@@ -26,12 +26,8 @@ function el(tag, cls, text) {
 }
 
 // ---------------------------------------------------------------- Konsole
-let consoleBusy = false;
-
 const Konsole = {
   open(title) {
-    consoleBusy = true;
-    document.getElementById("console-reload").hidden = true;
     const c = document.getElementById("console");
     document.getElementById("console-title").textContent = title;
     const st = document.getElementById("console-state");
@@ -49,10 +45,23 @@ const Konsole = {
     st.textContent = ok ? "fertig" : "Fehler";
     st.className = "st " + (ok ? "ok" : "err");
     if (msg) this.line(msg);
-    consoleBusy = false;
-    document.getElementById("console-reload").hidden = false;
   },
 };
+
+// Seiteninhalt neu laden, ohne die Konsole anzufassen: Sie bleibt offen, bis man sie schließt.
+let refreshNo = 0;
+async function refreshPage() {
+  const no = ++refreshNo;
+  try {
+    const r = await fetch(location.href, { credentials: "same-origin" });
+    if (new URL(r.url).pathname === "/login") { location.href = "/login"; return; }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const main = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("main");
+    if (no !== refreshNo || !main) return; // ein neuerer Aufruf ist unterwegs
+    document.querySelector("main").replaceWith(document.adoptNode(main));
+    initPage();
+  } catch (e) { Konsole.line("Seite konnte nicht aktualisiert werden: " + e.message); }
+}
 
 function follow(jobId, title, reload = true) {
   Konsole.open(title);
@@ -62,18 +71,13 @@ function follow(jobId, title, reload = true) {
     es.close();
     const job = JSON.parse(ev.data);
     Konsole.done(job.ok);
-    if (reload && job.ok) {
-      Konsole.line("Seite wird aktualisiert …");
-      setTimeout(() => location.reload(), 1500);
-    } else if (!job.ok) {
-      Konsole.line("Fehler – Ausgabe bleibt offen. „Seite aktualisieren“, wenn du fertig bist.");
-    }
+    if (reload) refreshPage();
   });
   es.onerror = () => {
     // Verbindung verloren: Status einmal abfragen statt endlos neu zu verbinden
     es.close();
     api("GET", `/api/jobs/${jobId}`).then((job) => {
-      if (job.done) { Konsole.done(job.ok, job.error); if (reload && job.ok) setTimeout(() => location.reload(), 2500); }
+      if (job.done) { Konsole.done(job.ok, job.error); if (reload) refreshPage(); }
       else setTimeout(() => follow(jobId, title, reload), 2000);
     }).catch((e) => Konsole.done(false, e.message));
   };
@@ -167,6 +171,24 @@ async function loadLog() {
   }
 }
 
+// ---------------------------------------------------------------- Zweige
+async function loadBranches() {
+  const sel = document.getElementById("git-branch");
+  if (!sel) return;
+  try {
+    const d = await api("GET", `/api/projects/${encodeURIComponent(sel.dataset.project)}/branches`);
+    const chosen = sel.value; // Auswahl während des Ladens behalten
+    const names = d.branches.includes(chosen) ? d.branches : [chosen, ...d.branches];
+    sel.textContent = "";
+    for (const n of names) {
+      const note = !d.branches.includes(n) ? " (nicht mehr im Repo)" : n === d.default ? " (Standard)" : "";
+      const o = el("option", "", n + note);
+      o.value = n; o.selected = n === chosen;
+      sel.appendChild(o);
+    }
+  } catch (e) { sel.title = "Zweige nicht abrufbar: " + e.message; }
+}
+
 // ---------------------------------------------------------------- Neustart-Banner
 function restartBanner() {
   const b = document.querySelector(".banner[data-deadline]");
@@ -176,10 +198,11 @@ function restartBanner() {
   let polling = false;
 
   const poll = async () => {
+    if (!b.isConnected) return; // Seite wurde inzwischen aktualisiert
     try {
       const s = await api("GET", "/api/status");
       if (!s.pending.length && !s.restart_job) {
-        if (!consoleBusy) location.reload();
+        refreshPage();
         return;
       }
       const strong = b.querySelector("strong"), sub = b.querySelector(".banner-sub");
@@ -202,6 +225,7 @@ function restartBanner() {
   if (b.dataset.restartJob) { polling = true; poll(); return; }
   if (!span || !deadline) return;
   const tick = () => {
+    if (!b.isConnected) return;
     const left = Math.round((deadline - Date.now()) / 1000);
     if (left > 0) {
       span.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
@@ -219,7 +243,9 @@ const actions = {
   async pull(btn) {
     const name = btn.dataset.project, force = btn.dataset.modified === "1";
     if (force && !confirm(`Im Staging von ${name} liegen Änderungen, die nicht aus Git stammen.\n\nMit dem Stand aus Git überschreiben?`)) return;
-    await startJob(`/api/projects/${name}/pull`, { force }, `Git-Abruf ${name}`);
+    const sel = btn.dataset.branchSelect ? document.getElementById("git-branch") : null;
+    const body = sel ? { force, branch: sel.value } : { force };
+    await startJob(`/api/projects/${name}/pull`, body, `Git-Abruf ${name}${sel ? ` (${sel.value})` : ""}`);
   },
   async dryrun(btn) { await startJob(`/api/projects/${btn.dataset.project}/dryrun`, {}, `Dry-Run ${btn.dataset.project}`); },
   async deploy(btn) {
@@ -237,9 +263,8 @@ const actions = {
     await startJob("/api/restart", {}, "Neustart");
   },
   "restart-follow"(btn) { follow(btn.dataset.job, "Neustart"); },
-  reload() { location.reload(); },
   async "restart-discard"() {
-    try { await api("POST", "/api/restart/discard"); location.reload(); } catch (e) { alert(e.message); }
+    try { await api("POST", "/api/restart/discard"); refreshPage(); } catch (e) { alert(e.message); }
   },
   async check() { await startJob("/api/check", {}, "Verbindung prüfen", false); },
   diff(btn) { showDiff(btn.dataset.project, btn.dataset.file); },
@@ -292,8 +317,13 @@ function initLogin() {
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  initLogin();
+function initPage() {
   restartBanner();
   loadLog();
+  loadBranches();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initLogin();
+  initPage();
 });

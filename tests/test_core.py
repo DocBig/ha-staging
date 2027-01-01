@@ -1,4 +1,5 @@
 import os
+import sqlite3
 
 import pytest
 from conftest import COMP
@@ -97,11 +98,53 @@ def test_errors_are_explained(env):
     st = env.stage()
     p = st.project("demo")
     p.branch = "nix"
-    with pytest.raises(GitError, match="Branch 'nix'"):
+    with pytest.raises(GitError, match="Zweig 'nix'"):
         st.pull(p, env.out.append)
     p.branch, p.path = "main", "weg"
     with pytest.raises(GitError, match="Pfad 'weg'"):
         st.pull(p, env.out.append)
+
+
+def test_branch_selection(env):
+    st = env.stage()
+    p = st.project("demo")
+    f = p.source / "__init__.py"
+    st.pull(p, env.out.append)
+    env.git("checkout", "-qb", "feature/x")
+    env.push("Test", {COMP + "__init__.py": "A = 9\n"}, "feature/x")
+    assert st.branches(p) == ["main", "feature/x"]
+    assert st.pull(p, env.out.append, branch="feature/x") and f.read_text() == "A = 9\n"
+    assert st.status(p)["git"]["test"] and st.active_branch(p) == "feature/x"
+    st.deploy(p, env.out.append)
+    assert "Test-Zweig feature/x" in st.state.last_event("demo")["summary"]
+    assert not st.pull(p, env.out.append)  # ohne Angabe: Auswahl bleibt
+    with pytest.raises(GitError, match="nix"):
+        st.pull(p, env.out.append, branch="nix")
+    assert st.active_branch(p) == "feature/x"  # Fehlversuch ändert die Auswahl nicht
+    with pytest.raises(GitError, match="Unzulässig"):
+        st.pull(p, env.out.append, branch="--upload-pack=x")
+    assert st.pull(p, env.out.append, branch="main") and f.read_text() == "A = 1\n"
+    assert not st.status(p)["git"]["test"]
+
+
+def test_deleted_test_branch_is_explained(env):
+    st = env.stage()
+    p = st.project("demo")
+    env.push("Test", {COMP + "__init__.py": "A = 9\n"}, "weg")
+    st.pull(p, env.out.append, branch="weg")
+    env.git("push", "-q", str(env.bare), ":weg")
+    with pytest.raises(GitError, match="'weg'.*'main' wählen"):
+        st.pull(p, env.out.append)
+
+
+def test_database_from_2_2_is_migrated(env):
+    st = env.stage()
+    p = st.project("demo")
+    st.pull(p, env.out.append)
+    with sqlite3.connect(st.state.path) as c:
+        c.execute("ALTER TABLE git_pull DROP COLUMN test_branch")
+    st = env.stage()
+    assert st.active_branch(p) == "main" and st.status(p)["git"]["exact"]
 
 
 def test_token_is_not_leaked(env):

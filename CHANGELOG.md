@@ -2,6 +2,7 @@
 
 | Stand | Datum | Änderungen |
 |---|---|---|
+| 2.3.0 | 01.01.2027 | Zweig zum Testen wählen: Auswahl auf der Projektseite, `stage pull --branch` und `stage branches`; die Auswahl bleibt bis zur nächsten, Test-Zweige sind markiert und stehen im Verlauf. Die Ausgabe eines Vorgangs bleibt offen, bis man sie schließt; die Seite dahinter aktualisiert sich trotzdem |
 | 2.2.1 | 31.12.2026 | Vorbereitung für die Veröffentlichung: neutrale Beispiele, MIT-Lizenz, englische und deutsche README, Anleitung in `docs/`, Testsuite; Knopf heißt „Aus Git holen“. Fix: Zwei Sicherungen in derselben Sekunde (Deploy und direkt danach Rollback) überschrieben sich, der Rollback spielte dann den falschen Stand zurück. Fix: Backups vergleichen per Prüfsumme statt nur nach Größe und Zeitstempel |
 | 2.2.0 | 31.12.2026 | Quelle Git: `stage pull` und „Aus Gitea holen“ füllen das Staging aus einem Repo (`repo`, `branch`, `path` je Projekt, `[git]` in `config.toml`); Prüfung vor der Übernahme, Schutz für Handänderungen, Commit im Verlauf; Deploy in der Weboberfläche bei Git-Projekten nur mit passendem Dry-Run; Setup installiert `git` und `ca-certificates`. Getestet gegen einen nachgebauten Git-Server (HTTPS, Token) und ein nachgebautes HA-Ziel |
 | 2.1.4 | 27.12.2026 | Setup: Übernahme von der Vorgängerversion 1.x entfernt; bei einem Update kommen Sync-Nutzer, SSH-Key und `known_hosts` aus der bestehenden `config.toml`. README: Umstiegskapitel entfernt, Kapitel neu nummeriert |

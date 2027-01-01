@@ -64,6 +64,19 @@ def test_pull_asks_before_overwriting(env, web):
     assert web.act("demo/pull", {"force": True}) is True
 
 
+def test_branch_selection(env, web):
+    web.act("demo/pull")
+    env.push("Test", {COMP + "__init__.py": "A = 9\n"}, "feature/x")
+    d = web.c.get("/api/projects/demo/branches").json()
+    assert d == {"branches": ["main", "feature/x"], "active": "main", "default": "main"}
+    assert web.act("demo/dryrun") is True
+    assert web.act("demo/pull", {"branch": "--x"}) == 400 and web.act("demo/pull", {"branch": ["a"]}) == 400
+    assert web.act("demo/pull", {"branch": "feature/x"}) is True
+    assert web.deploy_locked("demo")  # anderer Zweig: neuer Dry-Run nötig
+    assert "Test-Zweig feature/x" in web.page("/p/demo") and "feature/x" in web.page("/")
+    assert web.c.get("/api/projects/smb_only/branches").status_code == 400
+
+
 def test_smb_project_deploys_without_dry_run(env, web):
     s = env.staging / "integrations/smb_only"
     s.mkdir(parents=True)
